@@ -1,0 +1,56 @@
+# Tests and publishes web/ to GitHub Pages on every push to main.
+# Enable Pages under Settings → Pages → Source: "GitHub Actions".
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Tests against B&O's reference files are skipped (they live in vendor/, which is not in git),
+      # and SKIP_LIVE skips tests against online databases.
+      - name: Tests
+        working-directory: web
+        env:
+          SKIP_LIVE: '1'
+        run: node --test "tests/*/*.test.mjs"
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp -r web/. _site/
+          # Only what the browser needs.
+          rm -rf _site/tests _site/serve.py _site/README.md
+          find _site/data -type f ! -name '.gitignore' -delete 2>/dev/null || true
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

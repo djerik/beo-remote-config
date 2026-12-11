@@ -1,0 +1,4 @@
+# Base files derived from B&O's installer do not belong in git or on a public site.
+*
+!.gitignore
+!README.md

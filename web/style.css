@@ -1,0 +1,2741 @@
+/* Beo5/Beo6 in the browser.
+ *
+ * 1. Colours and dimensions (light and dark theme)
+ * 2. The UI: top bar, rooms and sources, the screen, properties, dialogs,
+ *    the "Send to …" drawer and "Test". The look follows the sketch in web/skitse/.
+ * 3. @layer legacy: the older dialogs and wizards (<dialog class="dlg">), the overview,
+ *    emulator.html and fields marked .legacy. The layering means the UI's
+ *    own rules always win, and the older rules only apply where they belong.
+ */
+
+/* ---------- 1. Colours and dimensions ---------- */
+
+:root {
+  color-scheme: light;
+  --bg: #efefec;
+  --panel: #fafaf8;
+  --surface: #ffffff;
+  --field: #f2f2ef;
+  --text: #171716;
+  --muted: #6c6c67;
+  --faint: #8f8f89;
+  --line: #e4e4df;
+  --line-strong: #d2d2cc;
+  --hover: rgba(0, 0, 0, .04);
+  --sel: rgba(0, 0, 0, .07);
+  --primary: #161616;
+  --primary-text: #ffffff;
+  --primary-hover: #333331;
+  --focus: #2a64c8;
+  --warn: #9a5b00;
+  --warn-bg: #fbefd9;
+  --warn-line: #e7b65c;
+  --ok: #2c7a45;
+  --bad: #b3261e;
+  --bad-bg: #fbe9e7;
+  --ha: #1a83b8;
+  --ha-bg: #e2f1f9;
+  --info-bg: #e8eff8;
+  --scrim: rgba(20, 20, 18, .28);
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 28px rgba(0,0,0,.10);
+  --alu-1: #f2f2f0; --alu-2: #bdbdb8; --alu-3: #e2e2df;
+  --stage-glow: rgba(255,255,255,.9);
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  /* Names from the older style (the dialogs and the emulator use them). */
+  --border: var(--line-strong);
+  --accent: var(--focus);
+  --accent-text: var(--primary-text);
+  --error: var(--bad);
+  --error-bg: var(--bad-bg);
+  --log-bg: var(--field);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0d0d0d;
+    --panel: #161616;
+    --surface: #1d1d1c;
+    --field: #232322;
+    --text: #ebebe8;
+    --muted: #9b9b96;
+    --faint: #75756f;
+    --line: #262625;
+    --line-strong: #383836;
+    --hover: rgba(255, 255, 255, .045);
+    --sel: rgba(255, 255, 255, .08);
+    --primary: #e6e5e1;
+    --primary-text: #121212;
+    --primary-hover: #ffffff;
+    --focus: #8ab4f8;
+    --warn: #e7a94b;
+    --warn-bg: #2c2312;
+    --warn-line: #8a6420;
+    --ok: #6cc68a;
+    --bad: #ff8a80;
+    --bad-bg: #3a1f1c;
+    --ha: #5ec3f2;
+    --ha-bg: #13293a;
+    --info-bg: #1c2a3a;
+    --scrim: rgba(0, 0, 0, .55);
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 40px rgba(0,0,0,.55);
+    --alu-1: #b9b9b5; --alu-2: #6f6f6b; --alu-3: #9d9d99;
+    --stage-glow: rgba(255,255,255,.04);
+  }
+}
+
+/* Keep this block identical to the one above. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0d0d0d;
+  --panel: #161616;
+  --surface: #1d1d1c;
+  --field: #232322;
+  --text: #ebebe8;
+  --muted: #9b9b96;
+  --faint: #75756f;
+  --line: #262625;
+  --line-strong: #383836;
+  --hover: rgba(255, 255, 255, .045);
+  --sel: rgba(255, 255, 255, .08);
+  --primary: #e6e5e1;
+  --primary-text: #121212;
+  --primary-hover: #ffffff;
+  --focus: #8ab4f8;
+  --warn: #e7a94b;
+  --warn-bg: #2c2312;
+  --warn-line: #8a6420;
+  --ok: #6cc68a;
+  --bad: #ff8a80;
+  --bad-bg: #3a1f1c;
+  --ha: #5ec3f2;
+  --ha-bg: #13293a;
+  --info-bg: #1c2a3a;
+  --scrim: rgba(0, 0, 0, .55);
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 40px rgba(0,0,0,.55);
+  --alu-1: #b9b9b5; --alu-2: #6f6f6b; --alu-3: #9d9d99;
+  --stage-glow: rgba(255,255,255,.04);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+/* ---------- 2. The UI ---------- */
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+html, body.app { height: 100%; }
+body.app {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The UI's buttons and fields start from scratch (the older dialogs have their own). */
+:where(.app-header, .workspace, .kdlg, .drawer, .try-head, .popover) :where(button, input, select, textarea):not(:where(.legacy, .legacy *)) {
+  font: inherit; color: inherit;
+}
+:where(.app-header, .workspace, .kdlg, .drawer, .try-head, .popover) button:not(:where(.legacy, .legacy *)) {
+  cursor: pointer; background: none; border: 0; padding: 0; margin: 0; min-height: 0; border-radius: 0;
+}
+:where(.app-header, .workspace, .kdlg, .drawer, .try-head, .popover) button:disabled:not(:where(.legacy, .legacy *)) { cursor: default; opacity: .35; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+.app svg, .kdlg svg, .drawer svg, .try-overlay .try-head svg, .popover svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+
+.micro {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.boot-note {
+  padding: 10px 20px; background: var(--info-bg); color: var(--text); font-size: 13px;
+}
+
+/* ---------- Top bar ---------- */
+.app-header {
+  flex: none;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 16px 0 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.brand-mark {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--panel) 0 5px, transparent 5.5px),
+              conic-gradient(from 200deg, var(--alu-1), var(--alu-2), var(--alu-3), var(--alu-1));
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.brand-name { font-weight: 600; font-size: 15px; letter-spacing: .01em; }
+.brand-sub { font-weight: 400; color: var(--muted); }
+.doc { display: flex; align-items: center; gap: 6px; margin-right: 10px; min-width: 0; }
+.doc-sep { color: var(--faint); font-size: 18px; font-weight: 300; }
+.doc-name {
+  border: 0; background: transparent; padding: 5px 8px; border-radius: 6px;
+  font: inherit; font-weight: 500; color: var(--text); width: 13em; min-width: 0; text-overflow: ellipsis;
+}
+.doc-name:hover { background: var(--hover); }
+.doc-name:focus { background: var(--field); outline: none; box-shadow: 0 0 0 2px var(--focus); }
+
+.menus { display: flex; align-items: center; gap: 2px; }
+.hdr-gap { width: 10px; }
+.menu { position: relative; }
+.menu-btn { padding: 6px 10px; border-radius: 6px; color: var(--text); }
+.menu-btn:hover, .menu-btn[aria-expanded="true"] { background: var(--hover); }
+
+.icon-btn {
+  width: 32px; height: 32px; border-radius: 7px;
+  display: inline-grid; place-items: center; color: var(--muted);
+}
+.icon-btn:hover:not(:disabled), .icon-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.icon-btn.sm { width: 26px; height: 26px; }
+.icon-btn.sm svg { width: 15px; height: 15px; }
+.icon-btn.lang { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; }
+.theme-ic { display: grid; place-items: center; }
+
+.hdr-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+
+.status-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 30px; padding: 0 11px; margin-right: 8px;
+  border-radius: 999px; font-size: 12.5px; font-weight: 500; white-space: nowrap;
+  background: var(--field); color: var(--muted);
+}
+.status-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.status-badge.warn { background: var(--warn-bg); color: var(--warn); }
+.status-badge.warn .dot { background: var(--warn); }
+.status-badge.bad { background: var(--bad-bg); color: var(--bad); }
+.status-badge.bad .dot { background: var(--bad); }
+.status-badge.busy .dot { background: var(--faint); }
+.status-badge.pending .dot { animation: pulse 1.2s infinite; }
+.status-size { color: var(--muted); font-weight: 400; padding-left: 7px; border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.status-badge:hover { filter: brightness(.97); }
+@keyframes pulse { 50% { opacity: .3; } }
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 34px; padding: 0 16px 0 13px; margin-left: 8px;
+  border-radius: 999px; background: var(--primary); color: var(--primary-text);
+  font-weight: 500; letter-spacing: .01em; white-space: nowrap;
+}
+.btn-primary svg { width: 16px; height: 16px; stroke-width: 1.8; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-primary.wide { width: 100%; height: 42px; margin: 0; font-size: 15px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 13px; border-radius: 999px;
+  background: var(--field); color: var(--text); font-size: 13px; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { background: var(--sel); }
+.btn.sm { height: 28px; font-size: 12.5px; padding: 0 11px; }
+.btn.sm svg { width: 14px; height: 14px; }
+.btn[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
+.text-btn { color: var(--muted); font-size: 12.5px; padding: 3px 6px; border-radius: 5px; display: inline-flex; align-items: center; gap: 4px; }
+.text-btn:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.text-btn.link { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); margin-left: -6px; margin-right: 6px; }
+.text-btn.danger { color: var(--bad); }
+.text-btn svg { width: 14px; height: 14px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+/* Popover menus */
+.popover {
+  position: absolute; top: calc(100% + 6px); left: 0;
+  min-width: 250px; padding: 6px;
+  background: var(--surface); border-radius: 10px; box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  z-index: 40;
+}
+.popover-right { left: auto; right: 0; min-width: 170px; }
+.popover-wide { width: min(380px, calc(100vw - 24px)); left: auto; right: 0; padding: 8px; max-height: min(70vh, 560px); overflow: auto; }
+.popover hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+.popover [role^="menuitem"] {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 6px; text-align: left; color: var(--text); text-decoration: none;
+}
+.popover [role^="menuitem"]:hover:not(:disabled), .popover [role^="menuitem"]:focus-visible { background: var(--hover); outline: none; }
+.popover .mi-text { display: flex; flex-direction: column; min-width: 0; }
+.popover .mi-text small { color: var(--muted); font-size: 12px; }
+.popover kbd { margin-left: auto; font: 11.5px var(--sans); color: var(--faint); }
+.popover [role="menuitemradio"] svg { width: 16px; height: 16px; color: var(--muted); }
+.popover [aria-checked="true"]::after { content: "✓"; margin-left: auto; color: var(--text); }
+.pop-label { margin: 6px 10px 2px; font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.pop-head, .pop-foot { margin: 4px 8px 8px; font-size: 12px; color: var(--muted); }
+.pop-foot { margin: 8px 8px 4px; }
+.pop-empty { display: flex; gap: 8px; align-items: center; margin: 8px; color: var(--ok); }
+.pop-actions { display: flex; justify-content: flex-end; padding: 0 4px; }
+.problem {
+  display: flex; gap: 10px; width: 100%; text-align: left;
+  padding: 9px 10px; border-radius: 8px; font-size: 13px; color: var(--text);
+}
+.problem:hover:not(:disabled) { background: var(--hover); }
+.problem:disabled { opacity: 1; cursor: default; }
+.problem strong { display: block; font-weight: 600; font-size: 12px; color: var(--muted); margin-bottom: 1px; }
+.warn-ic { color: var(--warn); margin-top: 1px; }
+.problem.error .warn-ic { color: var(--bad); }
+
+/* ---------- Workspace ---------- */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr) 360px;
+}
+body.overview-open .workspace { display: none; }
+.overview-host { display: none; }
+body.overview-open .overview-host { display: block; flex: 1; overflow: auto; padding: 0 20px 40px; }
+.col { min-height: 0; overflow: auto; }
+.col-left { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.col-right { background: var(--panel); border-left: 1px solid var(--line); }
+.col-head { padding: 20px 20px 8px; }
+
+/* Tree */
+.tree { padding: 0 10px 16px; flex: 1; }
+.room { margin-top: 10px; }
+.tree-row {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 7px; text-align: left; color: var(--text);
+  position: relative;
+}
+.tree-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row:hover { background: var(--hover); }
+.tree-row[aria-current="true"] { background: var(--sel); }
+.tree-row.room-row { font-weight: 600; }
+.tree-row.room-row svg { color: var(--muted); }
+.tree-row.src { padding-left: 14px; }
+.tree-row.src svg { width: 16px; height: 16px; color: var(--muted); }
+.tree-row .count { margin-left: auto; color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tree-row .wdot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; }
+.tree-row.dragging { opacity: .45; }
+.tree-row.drop-before::before, .tree-row.drop-after::after {
+  content: ""; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 2px; background: var(--focus);
+}
+.tree-row.drop-before::before { top: -1px; }
+.tree-row.drop-after::after { bottom: -1px; }
+.tree-row.drop-into { box-shadow: inset 0 0 0 2px var(--focus); }
+.tree-add {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 6px 10px 6px 14px; color: var(--faint); font-size: 13px; border-radius: 7px;
+}
+.tree-add svg { width: 15px; height: 15px; }
+.tree-add:hover { color: var(--text); background: var(--hover); }
+.tree-add.room-add { margin-top: 14px; padding-left: 10px; color: var(--muted); }
+.tree-empty { color: var(--muted); font-size: 13px; padding: 4px 10px; }
+
+.remote-card {
+  margin: 12px; padding: 12px; border-radius: 10px;
+  display: flex; gap: 10px; align-items: center; text-align: left;
+  background: var(--surface); font-size: 12.5px; color: var(--text);
+}
+.remote-card:hover { box-shadow: 0 0 0 1px var(--line-strong); }
+.remote-card svg { color: var(--faint); }
+.remote-card.on svg { color: var(--ok); }
+.remote-card strong { display: block; font-weight: 600; }
+.remote-card span { color: var(--muted); font-size: 12px; }
+.fineprint { margin: 0 20px 14px; color: var(--faint); font-size: 11.5px; line-height: 1.35; }
+
+/* ---------- Middle ---------- */
+.col-centre {
+  container-type: inline-size;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 42%, var(--stage-glow), transparent 70%),
+    var(--bg);
+}
+.notices { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px 24px 0; }
+.notices:empty { display: none; }
+.notice {
+  display: flex; align-items: flex-start; gap: 10px; justify-content: space-between;
+  padding: 8px 8px 8px 14px; border-radius: 10px; font-size: 13px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line);
+}
+.notice > span { padding-top: 3px; }
+.notice.warn { background: var(--warn-bg); color: var(--warn); box-shadow: none; }
+.notice.bad { background: var(--bad-bg); color: var(--bad); box-shadow: none; }
+.source-switch { display: none; }
+.centre-bar {
+  flex: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 24px 0;
+}
+.ctabs { display: flex; gap: 2px; }
+.ctabs [role="tab"] {
+  padding: 8px 12px 9px; color: var(--muted); border-radius: 7px; position: relative; white-space: nowrap;
+}
+.ctabs [role="tab"]:hover:not(:disabled) { color: var(--text); }
+.ctabs [role="tab"][aria-selected="true"] { color: var(--text); font-weight: 500; }
+.ctabs [role="tab"][aria-selected="true"]::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 0;
+  height: 2px; border-radius: 2px; background: var(--text);
+}
+.tab-count { margin-left: 6px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.try-btn svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+
+.stage {
+  flex: 1; min-height: 0; overflow: auto; position: relative;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 14px 24px 28px;
+}
+.crumb { align-self: stretch; text-align: center; font-size: 12.5px; color: var(--muted); margin-bottom: 14px; min-height: 18px; }
+.crumb b { color: var(--text); font-weight: 500; }
+.crumb-link { font-size: 12.5px; padding: 0 3px; text-decoration: underline; text-underline-offset: 2px; }
+.empty-stage { margin: auto; max-width: 420px; text-align: center; color: var(--muted); padding: 40px 0; }
+.empty-stage h2 { color: var(--text); font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+.empty-stage .btn-primary { margin: 12px 0 0; }
+
+.panel-screen { display: flex; flex-direction: column; align-items: center; }
+
+/* --- The screen ---
+   --u is one screen pixel in CSS pixels (set by stage.js from the model's dimensions and the available space).
+   As on a real Beo5 (photos 2026-12-06): a flat, black glass plate with nearly square
+   corners and a thin dark edge. */
+.device {
+  position: relative;
+  padding: calc(1.5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: linear-gradient(180deg, #2a2a2c, #161618);
+  box-shadow: 0 calc(6 * var(--u)) calc(18 * var(--u)) rgba(0, 0, 0, 0.35);
+}
+.glass {
+  background: linear-gradient(180deg, #121212, #070707 70%);
+  border-radius: calc(2 * var(--u));
+  padding: calc(12 * var(--u)) calc(12 * var(--u)) 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+}
+.device.beo6 .glass { padding-bottom: calc(12 * var(--u)); }
+.screen {
+  background: #000;
+  color: #e9e9e6;
+  position: relative;
+  overflow: hidden;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  box-shadow: 0 0 0 1px #1c1c1c;
+}
+.titleline {
+  display: grid; grid-template-columns: 1fr 4fr 1fr;
+  align-items: center; text-align: center;
+  font-size: calc(13 * var(--u)); letter-spacing: .04em; color: #cfcfca;
+}
+.titleline .title-text { overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.titleline .arrow { height: 100%; display: grid; place-items: center; color: #e9e9e6; font-size: calc(13 * var(--u)); letter-spacing: 0; font-family: Consolas, var(--mono); }
+.titleline button.arrow:hover { background: rgba(255,255,255,.08); }
+.grid { position: absolute; inset: 0; pointer-events: none; }
+.titleline { position: relative; z-index: 1; }
+.cell {
+  position: absolute; overflow: hidden; pointer-events: auto;
+  display: flex; align-items: center; gap: calc(5 * var(--u));
+  padding: 0 calc(7 * var(--u));
+  color: #ececea; font-size: calc(12 * var(--u)); line-height: 1.1;
+  white-space: nowrap; cursor: pointer; user-select: none;
+}
+.cell.c0 { justify-content: flex-start; text-align: left; }
+.cell.c1 { justify-content: center; text-align: center; }
+.cell.c2 { justify-content: flex-end; text-align: right; }
+.cell .cap { overflow: hidden; min-width: 0; }
+.cell .cimg { display: block; flex: none; image-rendering: pixelated; }
+.cell.tile { padding: 0; }
+.cell:hover { background: rgba(255,255,255,.06); }
+.cell.tile:hover { background: none; }
+.cell.tile:hover::before { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.08); z-index: 1; }
+.cell.empty .plus { opacity: 0; color: #6f6f6b; font-size: calc(18 * var(--u)); font-weight: 300; transition: opacity .15s; }
+.cell.empty:hover .plus, .cell.empty:focus-visible .plus, .cell.empty.selected .plus { opacity: 1; }
+.cell:focus-visible { outline: none; }
+.cell:focus-visible::after, .cell.selected::after, .cell.drop-target::after {
+  content: ""; position: absolute; inset: calc(1 * var(--u));
+  border: 2px solid #fff; border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.6), inset 0 0 0 1px rgba(0,0,0,.6);
+  z-index: 2; pointer-events: none;
+}
+.cell:focus-visible:not(.selected)::after { border-style: dotted; }
+.cell.drop-target::after { border-color: #8ab4f8; border-style: dashed; }
+.cell.dragging { opacity: .4; }
+.cell .grip {
+  display: none; position: absolute; top: calc(3 * var(--u)); right: calc(2 * var(--u));
+  width: calc(10 * var(--u)); height: calc(10 * var(--u)); color: #fff; opacity: .8; z-index: 3;
+  stroke: none; fill: currentColor; filter: drop-shadow(0 0 1px #000);
+}
+.cell.selected .grip { display: block; }
+.cell.c2 .grip { right: auto; left: calc(2 * var(--u)); }
+.cell.warn .grip { top: calc(15 * var(--u)); }
+.cell .subdots {
+  position: absolute; bottom: calc(3 * var(--u)); right: calc(4 * var(--u));
+  width: calc(9 * var(--u)); height: calc(2 * var(--u));
+  background: radial-gradient(circle, #8d8d88 45%, transparent 50%) 0 0 / calc(3 * var(--u)) 100%;
+  pointer-events: none;
+}
+.cell.c2 .subdots { right: auto; left: calc(4 * var(--u)); }
+/* Warning on a cell */
+.cell.long .cap { -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent); }
+.cell.warn::before {
+  content: ""; position: absolute; inset: calc(2 * var(--u));
+  border: 1.5px dashed #e7a94b; border-radius: 3px; pointer-events: none; z-index: 1;
+}
+.cell.warn .wtri {
+  position: absolute; top: calc(2 * var(--u)); right: calc(2 * var(--u));
+  width: calc(11 * var(--u)); height: calc(11 * var(--u));
+  background: #e7a94b; clip-path: polygon(100% 0, 100% 100%, 0 0);
+  border-top-right-radius: 3px; z-index: 3;
+}
+
+.softkeys {
+  height: calc(40 * var(--u));
+  display: grid; align-items: center; justify-items: center;
+}
+.softkey { color: #8a8a86; display: grid; place-items: center; padding: calc(4 * var(--u)) calc(14 * var(--u)); border-radius: 6px; }
+.softkey svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); stroke-width: 1.4; }
+.softkey:disabled { opacity: 1; }
+.softkey.active { color: #f2f2ee; }
+.softkey.active:hover { background: rgba(255,255,255,.1); }
+/* Beo6: the soft keys are fields at the bottom of the screen itself. */
+.softkey.in-screen { position: absolute; padding: 0; border-radius: 2px; color: #9a9a95; }
+.softkey.in-screen svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
+.softkey.in-screen.active { color: #f2f2ee; }
+
+.below-screen {
+  margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  font-size: 12.5px; color: var(--muted);
+}
+.pager { display: flex; align-items: center; gap: 12px; }
+.pager .dots { display: flex; gap: 6px; }
+.pager .dots button { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+.pager .dots button[aria-current="true"] { background: var(--text); }
+.hintline { color: var(--faint); font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin: 0; }
+.hintline span { display: inline-flex; align-items: center; gap: 5px; }
+.hintline svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
+
+/* Lists in the tabs «When the source is selected» and «Keys and wheel» */
+.panel-list { width: 100%; max-width: 680px; }
+.list-intro h3 { margin: 4px 0 4px; font-size: 17px; font-weight: 600; }
+.list-intro p { margin: 0 0 18px; color: var(--muted); }
+.empty-line { color: var(--faint); margin: 0 0 8px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps .code {
+  grid-template-columns: 18px 22px minmax(0, 1fr) auto;
+  padding: 10px 10px 10px 8px; background: var(--surface); border-radius: 10px; margin-bottom: 6px; border-bottom: 0;
+}
+.steps .code.pause { background: transparent; padding-top: 0; padding-bottom: 4px; }
+.list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+.add-rows { display: flex; gap: 4px; }
+.add-row { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; color: var(--muted); border-radius: 7px; }
+.add-row:hover { color: var(--text); background: var(--hover); }
+.add-row svg { width: 15px; height: 15px; }
+.event-pick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+
+.keys-layout { display: grid; grid-template-columns: 200px 1fr; gap: 28px; align-items: start; }
+.wheel svg { width: 200px; height: 200px; stroke: none; filter: drop-shadow(0 16px 24px rgba(0,0,0,.25)); }
+.keys-count { margin-bottom: 6px; }
+.keylist { list-style: none; margin: 0; padding: 0; }
+.key-row { border-bottom: 1px solid var(--line); }
+.key-head { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 8px 4px; border-radius: 6px; }
+.key-head:hover { background: var(--hover); }
+.key-head .k { color: var(--muted); }
+.key-head .v { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-head .v.inh { color: var(--faint); }
+.key-row.open .key-head { font-weight: 500; }
+.key-editor { padding: 4px 0 14px 12px; }
+.event-group { margin-bottom: 6px; }
+
+/* ---------- Right: properties ---------- */
+.inspector { padding: 20px 22px 32px; }
+.insp-head { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 18px; }
+.insp-head > div { flex: 1; min-width: 0; }
+.insp-head h2 { margin: 3px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-head .where { color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+
+.sec { padding: 16px 0; border-top: 1px solid var(--line); }
+.insp-head + .sec, .insp-head + .field-note + .sec { border-top: 0; padding-top: 0; }
+.sec > .micro { margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+.sec > .micro .aside, .sec > label.micro .aside { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 12px; }
+label.micro { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+
+.input {
+  width: 100%; height: 36px; padding: 0 11px; border-radius: 8px;
+  border: 1px solid transparent; background: var(--field); color: var(--text); font: inherit;
+}
+.input:hover { border-color: var(--line-strong); }
+.input:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); background: var(--surface); }
+.input.warn { border-color: var(--warn-line); background: var(--warn-bg); }
+.input.sm { height: 28px; padding: 0 8px; font-size: 12.5px; width: auto; }
+select.input { appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+select.input.sm { padding-right: 24px; background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; }
+.counter { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.counter.over { color: var(--warn); font-weight: 600; }
+.field-note { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.field-note.warn { color: var(--warn); display: flex; gap: 7px; }
+.field-note.warn svg { width: 15px; height: 15px; margin-top: 1px; }
+.warn-text { color: var(--warn); }
+.faint { color: var(--faint); }
+.attribution { overflow-wrap: anywhere; }
+.color-row { display: inline-flex; align-items: center; gap: 8px; }
+.color-row input[type="color"] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: none; cursor: pointer; }
+
+.img-row { display: flex; gap: 12px; align-items: center; }
+.img-thumb {
+  width: 64px; height: 30px; border-radius: 4px; background: #000; flex: none;
+  display: grid; place-items: center; overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.img-thumb img { max-width: 64px; max-height: 30px; width: auto; image-rendering: pixelated; display: block; }
+.img-thumb.none { background: transparent; box-shadow: none; border: 1px dashed var(--line-strong); }
+.img-meta { flex: 1; font-size: 12.5px; color: var(--muted); line-height: 1.5; min-width: 0; }
+.img-meta strong { color: var(--text); font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.seg { display: flex; margin-top: 12px; background: var(--field); border-radius: 8px; padding: 3px; }
+.seg button { flex: 1; height: 28px; border-radius: 6px; font-size: 12.5px; color: var(--muted); padding: 0 8px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+.codes { list-style: none; margin: 0; padding: 0; }
+.code {
+  display: grid; grid-template-columns: 14px 70px minmax(0, 1fr) auto; gap: 2px 8px; align-items: start;
+  padding: 8px 0; border-bottom: 1px solid var(--line); position: relative;
+}
+.codes > .code:last-child { border-bottom: 0; }
+.code.num { grid-template-columns: 14px 18px minmax(0, 1fr) auto; }
+.code.num .ev { color: var(--faint); font-variant-numeric: tabular-nums; }
+.code .ev { color: var(--muted); font-size: 12.5px; padding-top: 3px; }
+.code .what { min-width: 0; }
+.code .top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.code .top .origin { margin-left: auto; }
+.code-name {
+  flex: 1; min-width: 0; border: 1px solid transparent; background: transparent; border-radius: 5px;
+  font: inherit; font-weight: 500; font-size: 13px; padding: 1px 4px; margin-left: -5px; color: var(--text); text-overflow: ellipsis;
+}
+.code-name:hover { border-color: var(--line-strong); }
+.code-name:focus { outline: none; border-color: var(--focus); background: var(--surface); }
+.code .detail { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code.none .what strong { color: var(--faint); font-weight: 400; font-size: 13px; }
+.code.none { grid-template-columns: 14px 70px minmax(0, 1fr); }
+.code.none::before { content: ""; }
+.code .ev.none { color: var(--faint); }
+.code .grip-handle { color: var(--faint); cursor: grab; padding-top: 3px; }
+.code .grip-handle svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.code-actions { display: flex; align-items: center; gap: 2px; }
+.code-actions .text-btn { font-size: 11.5px; }
+.code.pause .what { color: var(--faint); font-size: 12px; }
+.pause-edit { display: inline-flex; align-items: center; gap: 6px; }
+.pause-edit .input { width: 80px; }
+.code.dragging { opacity: .4; }
+.code.drop-before { box-shadow: 0 -2px 0 var(--focus); }
+.code.drop-after { box-shadow: 0 2px 0 var(--focus); }
+.codes.compact .code { grid-template-columns: 18px minmax(0, 1fr); padding: 5px 0; }
+.codes.compact .code .what strong { font-weight: 400; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+.origin { font-size: 10.5px; font-weight: 600; letter-spacing: .03em; padding: 2px 7px; border-radius: 999px; white-space: nowrap; flex: none; }
+.origin.ir, .origin.man { background: var(--field); color: var(--muted); }
+.origin.imp { background: var(--field); color: var(--text); }
+.origin.bo { background: var(--primary); color: var(--primary-text); }
+.origin.ha { background: var(--ha-bg); color: var(--ha); }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.badge-ok { color: var(--ok); }
+.badge-warn { color: var(--warn); }
+
+.ha-card { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 10px; background: var(--surface); margin-bottom: 6px; }
+.ha-ic { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--ha-bg); color: var(--ha); flex: none; }
+.ha-card strong { display: block; font-weight: 500; }
+.ha-card code { font-family: var(--mono); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px 12px; align-items: center; margin-top: 12px; font-size: 13px; }
+.kv > span:nth-child(odd) { color: var(--muted); font-size: 12.5px; }
+.place-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+
+.insp-foot { display: flex; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.insp-foot .danger { margin-left: auto; }
+.insp-foot .input.sm { max-width: 200px; }
+details.adv { border-top: 1px solid var(--line); padding: 12px 0; }
+details.adv summary, details.diag summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 400; color: var(--muted); padding: 4px 0;
+}
+details.adv summary::-webkit-details-marker, details.diag summary::-webkit-details-marker { display: none; }
+details.adv summary::before, details.diag summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin: 0 3px 0 1px; }
+details[open].adv summary::before, details[open].diag summary::before { transform: rotate(45deg); }
+details.adv summary:hover, details.diag summary:hover { color: var(--text); }
+details.adv .kv { margin-top: 10px; }
+.empty-state { color: var(--muted); }
+.choice-list { display: grid; gap: 6px; margin-top: 8px; }
+.choice-list button { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 9px; background: var(--surface); text-align: left; }
+.choice-list button:hover { background: var(--sel); }
+.choice-list svg { color: var(--muted); }
+.mini-list { list-style: none; margin: 0; padding: 0; }
+.mini-list li { display: flex; justify-content: space-between; align-items: center; padding: 3px 0; }
+.mini-list li .text-btn { color: var(--text); font-size: 13.5px; margin-left: -6px; }
+.mini-list li span:last-child { color: var(--faint); font-size: 12.5px; }
+
+/* Fields from the older modules inside the properties (the room's keys). */
+.legacy-flat .card { border: 0; padding: 0; margin: 0; background: transparent; }
+.legacy-flat .card-heading-row h3 { display: none; }
+.legacy-flat .card-heading-row { justify-content: flex-start; }
+.legacy-flat .hint { font-size: 12.5px; }
+.legacy-flat .keys-table { font-size: 12.5px; }
+.legacy-flat .keys-table th, .legacy-flat .keys-table td { white-space: normal; overflow-wrap: normal; word-break: normal; padding: 6px 6px 6px 0; vertical-align: top; }
+.legacy-flat .keys-table th[scope="row"] { width: 38%; font-weight: 500; }
+.legacy-flat .keys-table td.actions { white-space: nowrap; text-align: right; }
+
+/* ---------- Dialogs, drawer and testing ---------- */
+dialog.kdlg, dialog.drawer, dialog.try-overlay { color: var(--text); font: 14px/1.45 var(--sans); }
+dialog.kdlg::backdrop, dialog.drawer::backdrop, dialog.try-overlay::backdrop { background: var(--scrim); }
+dialog.kdlg {
+  width: min(920px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto;
+  background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); border: 0;
+  padding: 24px 26px 20px;
+}
+.dlg-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 18px; gap: 12px; }
+.dlg-head h2 { margin: 4px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.choice-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+  padding: 16px; border-radius: 12px; background: var(--surface);
+  min-height: 132px; transition: box-shadow .15s;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.choice-card:hover, .choice-card:focus-visible { box-shadow: 0 0 0 1.5px var(--text); }
+.choice-card strong { font-weight: 600; font-size: 14px; margin-top: 8px; }
+.choice-card span:last-child { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.card-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--field); }
+.card-ic svg { width: 20px; height: 20px; }
+.card-quiet { background: transparent; box-shadow: 0 0 0 1px var(--line-strong) inset; }
+.dlg-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.dlg-foot .status-line { margin: 0; color: var(--muted); font-size: 12.5px; }
+.hint { color: var(--muted); font-size: 12.5px; }
+
+/* Room picture and gallery */
+dialog.picture-dlg { width: min(760px, calc(100vw - 32px)); }
+.picture-body .lead { margin: 0 0 14px; color: var(--muted); }
+.drop-zone {
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  padding: 18px; border-radius: 12px; border: 1.5px dashed var(--line-strong); color: var(--muted); margin-bottom: 14px;
+}
+.drop-zone.over { border-color: var(--focus); background: color-mix(in srgb, var(--focus) 8%, transparent); }
+.pic-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.pic-options .seg { margin-top: 0; flex: 1 1 300px; }
+.field-inline { display: flex; flex-direction: column; gap: 6px; flex: 1 1 200px; }
+.pic-screen { background: #000; margin: 0 auto 12px; box-shadow: 0 0 0 6px #111, 0 8px 24px rgba(0,0,0,.3); border-radius: 2px; max-width: 100%; }
+.pic-title { display: grid; grid-template-columns: 1fr 4fr 1fr; align-items: center; text-align: center; color: #cfcfca; font: 18px Consolas, var(--mono); }
+.pic-area { position: relative; overflow: hidden; }
+.pic-area img { display: block; image-rendering: pixelated; max-width: 100%; height: auto; }
+.pic-grid { position: absolute; inset: 0; pointer-events: none; }
+.pic-grid span { position: absolute; box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35); }
+.pic-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.pic-list li { display: grid; grid-template-columns: 20px auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border-radius: 10px; background: var(--surface); cursor: grab; }
+.pic-list li.over { box-shadow: 0 0 0 2px var(--focus); }
+.pic-list img { display: block; width: 160px; height: auto; image-rendering: pixelated; border-radius: 2px; background: #000; }
+.pic-num { color: var(--faint); text-align: right; font-variant-numeric: tabular-nums; }
+.pic-meta { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 12px; }
+.pic-meta .input.sm { width: 100%; }
+.pic-actions { display: flex; gap: 2px; }
+.space { margin: 6px 0 4px; font-size: 12.5px; color: var(--muted); }
+.space .bar { position: relative; height: 6px; border-radius: 6px; background: var(--line-strong); overflow: hidden; }
+.space .bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text); opacity: .45; border-radius: 6px; }
+.space .bar .bar-current { opacity: 1; }
+.space.over .bar span:first-child { background: var(--bad); opacity: 1; }
+.space p { margin: 6px 0 0; }
+
+/* The "Send to …" drawer */
+dialog.drawer {
+  position: fixed; inset: 0 0 0 auto; margin: 0; height: 100%; max-height: none;
+  width: min(460px, 100vw); background: var(--panel); box-shadow: var(--shadow); border: 0;
+  padding: 24px 26px; overflow: auto;
+}
+dialog.drawer[open] { animation: slide .22s ease-out; }
+@keyframes slide { from { transform: translateX(30px); opacity: 0; } }
+.drawer-body { display: flex; flex-direction: column; gap: 18px; }
+.conn { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 12px; background: var(--surface); flex-wrap: wrap; }
+.conn > div:nth-child(2) { flex: 1; min-width: 160px; }
+.conn-ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--field); flex: none; }
+.conn strong { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.conn span { color: var(--muted); font-size: 12.5px; }
+.conn .conn-first { display: block; margin-top: 4px; color: var(--fg, inherit); }
+.conn .conn-first .text-btn { font-size: inherit; }
+.setup-alt { margin: 8px 0; }
+.setup-alt > summary { cursor: pointer; color: var(--muted); }
+.requirements { border: 1px solid var(--line-strong); border-radius: 10px; padding: 10px 14px; margin: 10px 0 14px; }
+.requirements ul { margin: 6px 0 6px 18px; padding: 0; }
+.requirements li { margin: 4px 0; }
+.conn-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.live-dot.sim { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); }
+.versions { margin: 0; display: grid; gap: 0; }
+.versions div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.versions dt { color: var(--muted); }
+.versions dd { margin: 0; text-align: right; }
+.drawer h3.micro { margin-bottom: -8px; }
+.checklist { list-style: none; margin: 0; padding: 0; }
+.checklist li { display: flex; gap: 10px; padding: 7px 0; font-size: 13.5px; align-items: flex-start; }
+.checklist li svg { width: 17px; height: 17px; margin-top: 1px; stroke-width: 2; }
+.checklist .ok svg { color: var(--ok); }
+.checklist .warn svg { color: var(--warn); stroke-width: 1.6; }
+.checklist .bad svg { color: var(--bad); }
+.checklist .wait svg { color: var(--faint); animation: pulse 1.2s infinite; }
+.checklist small { display: block; color: var(--muted); font-size: 12.5px; }
+.checklist .text-btn { padding: 0 4px; text-decoration: underline; text-underline-offset: 2px; }
+.confirm { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--field); font-size: 13px; cursor: pointer; }
+.confirm input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--primary); flex: none; }
+.progress .bar { height: 4px; border-radius: 4px; background: var(--line-strong); overflow: hidden; }
+.progress .bar span { display: block; height: 100%; width: 0; background: var(--text); transition: width .12s linear; }
+.progress p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.progress.ok p { color: var(--ok); }
+.progress.ok .bar span { background: var(--ok); }
+.progress.bad p { color: var(--bad); }
+.reselect { padding: 12px 14px; border-radius: 10px; background: var(--warn-bg); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.reselect p { margin: 0; flex: 1 1 100%; color: var(--warn); }
+.diag { border-top: 1px solid var(--line); padding-top: 10px; }
+.diag summary small { color: var(--faint); }
+.diag-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 7px 12px; margin: 12px 0; font-size: 12.5px; }
+.diag-grid dt { color: var(--muted); }
+.diag-grid dd { margin: 0; font-family: var(--mono); font-size: 11.5px; padding-top: 1px; overflow-wrap: anywhere; }
+.diag-grid dd .btn { font-family: var(--sans); }
+.diag-note { display: block; font-family: var(--sans); font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.diag-inline { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.diag-pre { white-space: pre-wrap; margin: 6px 0 0; font: 11.5px var(--mono); color: var(--muted); }
+.diag-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.diag p, .diag li { font-size: 12.5px; }
+.diag pre { background: var(--field); padding: 8px 10px; border-radius: 6px; overflow: auto; font: 11.5px var(--mono); }
+.diag code { font-family: var(--mono); font-size: .92em; }
+details.setup { margin: 4px 0; }
+details.setup summary { cursor: pointer; font-size: 13px; padding: 4px 0; }
+.log-box { max-height: 220px; overflow: auto; background: var(--field); border-radius: 8px; padding: 8px 10px; font: 11.5px/1.45 var(--mono); }
+.log-box:empty::before { content: "–"; color: var(--faint); }
+.log-entry { white-space: pre-wrap; overflow-wrap: anywhere; }
+.log-entry.dump { white-space: pre; color: var(--muted); overflow-wrap: normal; }
+.log-entry.warn { color: var(--warn); }
+.log-entry.error { color: var(--bad); }
+.log-entry.ok { color: var(--ok); }
+.counters-box { overflow: auto; }
+table.counters { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+table.counters th, table.counters td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
+table.counters td:first-child, table.counters td:last-child { font-variant-numeric: tabular-nums; }
+
+/* Test */
+dialog.try-overlay {
+  position: fixed; inset: 56px 0 0 0; margin: 0; width: 100%; height: calc(100% - 56px); max-width: none; max-height: none;
+  border: 0; padding: 0; background: var(--bg); overflow: auto;
+}
+dialog.try-overlay::backdrop { background: transparent; }
+.try-head { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+.try-head h2 { margin: 2px 0 0; font-size: 18px; font-weight: 600; }
+.try-status { margin: 0 0 0 auto; font-size: 12.5px; color: var(--muted); }
+.try-status.ok { color: var(--ok); }
+.try-status.warn { color: var(--warn); }
+.try-note { margin: 12px 24px 0; font-size: 12px; color: var(--faint); }
+.try-host { padding: 12px 24px 32px; }
+
+/* ---------- Narrower screens ---------- */
+@media (max-width: 1360px) {
+  .workspace { grid-template-columns: 240px minmax(0, 1fr) 336px; }
+  .brand-sub { display: none; }
+  .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .workspace { grid-template-columns: 220px minmax(0, 1fr) 300px; }
+  .doc-name { width: 9em; }
+  .status-size { display: none; }
+}
+@media (max-width: 900px) {
+  html, body.app { height: auto; }
+  body.app { display: block; }
+  .app-header { height: auto; flex-wrap: wrap; padding: 10px 16px; gap: 4px; }
+  .doc { margin-right: 0; flex: 1; }
+  .doc-name { width: 100%; }
+  .menus { order: 3; width: 100%; }
+  .hdr-right { margin-left: auto; }
+  .hdr-right .btn-primary { padding: 0 12px; }
+  .workspace { display: flex; flex-direction: column; }
+  .col { overflow: visible; }
+  .col-centre { order: 1; overflow: visible; }
+  .col-right { order: 2; border: 0; border-top: 1px solid var(--line); }
+  .col-left { order: 3; border: 0; border-top: 1px solid var(--line); }
+  .source-switch { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px 0; }
+  .source-switch .switch-row { display: flex; gap: 6px; align-items: center; }
+  .source-switch select { flex: 1; min-width: 0; }
+  .notices { padding: 10px 16px 0; }
+  .centre-bar { padding: 10px 16px 0; flex-wrap: wrap; }
+  .stage { padding: 12px 16px 24px; }
+  .inspector { padding: 20px 16px 28px; }
+  .keys-layout { grid-template-columns: 1fr; justify-items: center; }
+  .keylist, .keys-layout > div { width: 100%; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  dialog.try-overlay { inset: 0; height: 100%; }
+  .pic-list li { grid-template-columns: 20px minmax(0, 1fr) auto; }
+  .pic-list img { grid-column: 2; width: 100%; }
+  .pic-list .pic-meta { grid-column: 2; }
+  .pic-list .pic-actions { grid-row: 1; grid-column: 3; }
+}
+@media (max-width: 560px) {
+  .brand-name { font-size: 14px; }
+  .hdr-right .btn-primary { font-size: 13px; }
+  .hdr-right .btn-primary svg { display: none; }
+  .status-badge { margin-right: 0; }
+  .ctabs [role="tab"] { padding: 8px 8px 9px; font-size: 13px; }
+  .ctabs [role="tab"][aria-selected="true"]::after { left: 8px; right: 8px; }
+  .try-btn { margin-left: auto; }
+  dialog.kdlg { padding: 18px 16px 16px; }
+  .hintline { display: none; }
+  .key-head { grid-template-columns: 96px minmax(0, 1fr) auto; }
+  .code { grid-template-columns: 14px 56px minmax(0, 1fr) auto; }
+}
+@media print {
+  .app-header, .workspace { display: none !important; }
+}
+
+/* ---------- 3. The older dialogs and wizards ---------- */
+
+@layer legacy {
+  /* ... or when the user has chosen dark (js/theme.js). Keep the two blocks identical. */
+
+  body.emu-page {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .page-header,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) main,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .page-footer {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .page-header {
+    padding-top: 1.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) h2 {
+    margin: 0 0 0.5rem;
+    font-size: 1.15rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) p {
+    margin: 0 0 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) a {
+    color: var(--accent);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .lead {
+    color: var(--muted);
+    max-width: 40rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    margin: 1rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .card > :last-child {
+    margin-bottom: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .card-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .card-heading-row h2 {
+    margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .banner {
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin: 1rem 0;
+    border: 1px solid var(--border);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .banner-info {
+    background: var(--info-bg);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .banner-error {
+    background: var(--error-bg);
+    border-color: var(--error);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .hint {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .warning {
+    background: var(--warn-bg);
+    border-left: 3px solid var(--warn);
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+  }
+
+  /* Buttons */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .button-row.compact {
+    margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.55rem 0.9rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button:focus-visible,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) summary:focus-visible,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.small {
+    min-height: 2.25rem;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.toggle[aria-pressed="true"] {
+    border-color: var(--ok);
+    box-shadow: inset 0 0 0 1px var(--ok);
+  }
+
+  /* Device information */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .details {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) 1fr;
+    gap: 0.3rem 1rem;
+    margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .details dt {
+    color: var(--muted);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 30rem) {
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .details {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .details dd {
+        margin-bottom: 0.5rem;
+    }
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) table {
+        font-size: 0.85rem;
+    }
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) th,
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) td {
+        padding-right: 0.4rem;
+    }
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .table-scroll {
+    overflow-x: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.95rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) th,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) td {
+    text-align: left;
+    padding: 0.35rem 0.75rem 0.35rem 0;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ok {
+    color: var(--ok);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bad {
+    color: var(--error);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .messages {
+    margin: 0.75rem 0 0;
+    padding-left: 1.2rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .messages:empty {
+    display: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .messages .problem {
+    color: var(--error);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .messages .warn {
+    color: var(--warn);
+  }
+
+  /* Setup */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) details {
+    border-top: 1px solid var(--border);
+    padding: 0.6rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) details > :last-child {
+    margin-bottom: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) summary {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.2rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) details[open] > summary {
+    margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) ol {
+    margin: 0 0 0.75rem;
+    padding-left: 1.4rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) li {
+    margin-bottom: 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) code,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) pre {
+    font-family: var(--mono);
+    font-size: 0.9em;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) pre {
+    background: var(--log-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    margin: 0 0 0.75rem;
+    overflow-x: auto;
+  }
+
+  /* Log */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .page-footer {
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding-bottom: 2rem;
+  }
+
+  /* The design view needs more width than the connection page. */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .header-row h1 {
+    margin: 0;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* ==========================================================================
+     Shared building blocks for the editor
+     ========================================================================== */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .banner-warn {
+    background: var(--warn-bg);
+    border-color: var(--warn);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .banner-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .banner > :last-child {
+    margin-bottom: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .muted {
+    color: var(--muted);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fineprint {
+    color: var(--muted);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    margin: 0.4rem 0 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) h4 {
+    margin: 1rem 0 0.4rem;
+    font-size: 0.95rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input[type="text"],
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input[type="search"],
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input[type="number"],
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) select,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) textarea {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.45rem 0.6rem;
+    min-height: 2.5rem;
+    width: 100%;
+    min-width: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) textarea {
+    resize: vertical;
+    line-height: 1.4;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) textarea.mono {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input[type="number"] {
+    max-width: 9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input[type="color"] {
+    width: 3rem;
+    height: 2.5rem;
+    padding: 0.15rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input[type="file"] {
+    font: inherit;
+    max-width: 100%;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input:focus-visible,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) select:focus-visible,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-bottom: 0.75rem;
+    min-width: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .field-label {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .field.grow {
+    flex: 1 1 14rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .check input {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) label.inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) label.inline select {
+    width: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.icon {
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+    padding: 0.2rem 0.5rem;
+    line-height: 1;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.danger {
+    color: var(--error);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.danger:hover:not(:disabled) {
+    border-color: var(--error);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) a.button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 8px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .badge {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .badge-ok {
+    color: var(--ok);
+    border-color: var(--ok);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .badge-warn {
+    color: var(--warn);
+    border-color: var(--warn);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .status-line {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin: 0.25rem 0 0.75rem;
+    min-height: 1.35rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .status-line.error {
+    color: var(--error);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .status-line.ok {
+    color: var(--ok);
+  }
+
+  /* Images are made for a dark screen and are therefore shown on a dark background. */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .screen-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0d0d0f;
+    border: 1px solid #2c2c30;
+    border-radius: 6px;
+    padding: 0.4rem;
+    flex: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .screen-tile img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .screen-tile.small {
+    width: 3.5rem;
+    height: 2.5rem;
+    padding: 0.2rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .screen-tile.small img {
+    max-height: 100%;
+    width: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .attribution {
+    overflow-wrap: anywhere;
+  }
+
+  /* Tabs */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    border-bottom: 1px solid var(--border);
+    margin: 1rem 0 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .tab {
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    background: transparent;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.8rem;
+    color: var(--muted);
+    margin-bottom: -1px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .tab[aria-selected="true"] {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .tab-panel {
+    padding-top: 0.25rem;
+  }
+
+  /* Dialogs */
+
+  dialog.dlg {
+    width: min(34rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
+  }
+
+  dialog.dlg[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dialog.dlg.dlg-wide {
+    width: min(46rem, calc(100vw - 1.5rem));
+  }
+
+  dialog.dlg::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  .dlg-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dlg-header h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .dlg-body {
+    padding: 0.75rem 1rem;
+    overflow-y: auto;
+    flex: 1 1 auto;
+  }
+
+  .dlg-body .tabs {
+    margin-top: 0;
+  }
+
+  .dlg-body .tab-panel {
+    padding-top: 0.75rem;
+  }
+
+  .dlg-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .dlg-footer:empty {
+    display: none;
+  }
+
+  .dlg-footer .status-line {
+    flex: 1 1 12rem;
+    margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .search-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .search-row > button {
+    margin-bottom: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .search-row .field select {
+    width: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-list {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    max-height: 20rem;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-list li {
+    margin: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-list li:last-child {
+    border-bottom: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-list li.muted {
+    padding: 0.6rem 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.1rem 0.75rem;
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    text-align: left;
+    background: transparent;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.pick:hover {
+    background: var(--info-bg);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-title {
+    font-weight: 600;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .function-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.35rem 0.5rem 0.35rem 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pick-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .device-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.image-result {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    padding: 0.4rem;
+    text-align: left;
+    min-width: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 4.5rem;
+    background: #0d0d0f;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .thumb img {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-result-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-result-meta {
+    font-size: 0.75rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .chosen-image:empty {
+    display: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .chosen-image {
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .chosen-image h3 {
+    margin-top: 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .chosen-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-start;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .chosen-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+
+  /* ==========================================================================
+     The design view
+     ========================================================================== */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .toolbar,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.5rem 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .toolbar .field,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bar .field {
+    margin-bottom: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bar .field select {
+    width: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  /* Code lists */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-list {
+    border-top: 1px solid var(--border);
+    padding: 0.5rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-list-title {
+    font-weight: 600;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-list-head button {
+    margin-left: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-list .hint {
+    margin: 0.25rem 0 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-items {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.4rem 0.5rem;
+    margin: 0 0 0.3rem;
+    background: var(--log-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-index {
+    color: var(--muted);
+    min-width: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-index:empty {
+    display: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-kind {
+    flex: none;
+    min-width: 3.2rem;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.1rem 0.4rem;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    margin-top: 0.1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .kind-beo {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-meta {
+    color: var(--muted);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-actions {
+    display: flex;
+    gap: 0.25rem;
+    flex: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pause-edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .pause-edit input {
+    width: 6rem;
+    min-height: 2.1rem;
+    padding: 0.2rem 0.4rem;
+  }
+
+  /* Keys and wheel */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table th[scope="row"] {
+    color: var(--text);
+    font-weight: 600;
+    white-space: normal;
+    vertical-align: top;
+    padding-top: 0.6rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table td.wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+    padding-top: 0.6rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table td.actions {
+    text-align: right;
+    padding-right: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table td.actions button {
+    margin-left: 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table tr.open > * {
+    border-bottom: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table tr.key-editor > td {
+    white-space: normal;
+    padding: 0 0 0.5rem;
+  }
+
+  /* Image list and build panel */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.4rem 0;
+    border-top: 1px solid var(--border);
+    margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .image-list-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .messages.warn-list li {
+    color: var(--warn);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .messages.problem-list li {
+    color: var(--error);
+  }
+
+  @media (max-width: 30rem) {
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-item {
+        flex-wrap: wrap;
+    }
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .code-actions {
+        margin-left: auto;
+    }
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .keys-table td.actions button {
+        margin: 0 0 0.25rem;
+    }
+  }
+
+  /* Actions below the zone's and the source's card */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .zone-keys h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .zone-keys > .hint {
+    margin: 0.5rem 0 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .zone-keys > .table-scroll {
+    margin-top: 0.75rem;
+  }
+
+  /* Where a key gets its codes from */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .badge.key-from {
+    margin: 0 0 0.15rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .badge.key-from-zone {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* The code's name can be edited directly in the list */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input.code-title-input {
+    width: min(100%, 22rem);
+    min-height: 0;
+    padding: 0.1rem 0.3rem;
+    margin-left: -0.3rem;
+    border-color: transparent;
+    background: transparent;
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input.code-title-input:hover {
+    border-color: var(--border);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) input.code-title-input:focus {
+    border-color: var(--accent);
+    background: var(--surface);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .index-line {
+    margin-top: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .index-line[hidden] {
+    display: none;
+  }
+
+  /* The review in the device wizard */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review h3,
+  .dlg-body > h3,
+  .dlg-body > div > h3 {
+    margin: 1.25rem 0 0.5rem;
+    font-size: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review .card-heading-row h3 {
+    margin: 1.25rem 0 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-keys select,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-table select,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .dlg .keys-table select {
+    width: 100%;
+    min-width: 9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-devices {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons {
+    max-height: 22rem;
+    overflow-y: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons li,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-devices li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.6rem;
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons li:last-child,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-devices li:last-child {
+    border-bottom: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons input[type="checkbox"] {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons input[type="text"] {
+    flex: 0 1 11rem;
+    width: 11rem;
+    min-height: 2.1rem;
+    padding: 0.2rem 0.45rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-origin {
+    flex: 1 1 8rem;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-devices li {
+    justify-content: space-between;
+  }
+
+  /* Favourite channels */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-table input[type="text"] {
+    min-height: 2.1rem;
+    padding: 0.2rem 0.45rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-table td:first-child input {
+    width: 4.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-table td.fav-logo {
+    white-space: nowrap;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-table td.fav-logo > * {
+    vertical-align: middle;
+    margin-right: 0.3rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-paste {
+    margin: 0.75rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-paste summary {
+    cursor: pointer;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-logo-panel {
+    margin: 0.75rem 0;
+    background: var(--log-bg);
+  }
+
+  /* Overview for printing */
+
+  .overview[hidden] {
+    display: none;
+  }
+
+  .overview-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .overview-tools .hint {
+    margin: 0;
+  }
+
+  .ov-doc {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+  }
+
+  .ov-doc h2 {
+    margin: 0;
+  }
+
+  .ov-meta,
+  .ov-note {
+    color: var(--muted);
+    font-size: 0.88rem;
+    font-weight: 400;
+  }
+
+  .ov-meta {
+    margin: 0.15rem 0 0.5rem;
+  }
+
+  .ov-zone {
+    margin-top: 1.5rem;
+    border-top: 2px solid var(--text);
+    padding-top: 0.5rem;
+  }
+
+  .ov-zone > h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.3rem;
+  }
+
+  .ov-source {
+    margin: 1rem 0 1.5rem;
+    break-inside: avoid-page;
+  }
+
+  .ov-source > h4 {
+    margin: 0;
+    font-size: 1.08rem;
+  }
+
+  .ov-source > p {
+    margin: 0.25rem 0;
+  }
+
+  .ov-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.5rem 0 0.75rem;
+    font-size: 0.93rem;
+  }
+
+  .ov-table caption {
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 0.2rem;
+  }
+
+  .ov-table th,
+  .ov-table td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.25rem 0.5rem 0.25rem 0;
+    border-top: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+
+  .ov-table th[scope="row"] {
+    width: 34%;
+    font-weight: 600;
+  }
+
+  .ov-table tr.ov-page th {
+    font-weight: 400;
+    font-size: 0.82rem;
+    color: var(--muted);
+    padding-top: 0.5rem;
+    border-top: none;
+  }
+
+  .ov-table tr.ov-child th[scope="row"] {
+    padding-left: 1.25rem;
+    font-weight: 400;
+  }
+
+  .ov-event {
+    color: var(--muted);
+  }
+
+  .ov-logo {
+    height: 1.1rem;
+    width: auto;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+    background: #111;
+    border-radius: 3px;
+    padding: 1px 3px;
+  }
+
+  @media (max-width: 30rem) {
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .review-buttons input[type="text"] {
+        flex: 1 1 8rem;
+    }
+    .ov-doc {
+        padding: 0.75rem;
+    }
+    .ov-table th[scope="row"] {
+        width: 42%;
+    }
+  }
+
+  /* Printing: only the overview, black on white, when it is open */
+
+  @media print {
+    body.overview-open {
+        background: #fff;
+        color: #000;
+    }
+    body.overview-open .page-header,
+    body.overview-open .page-footer,
+    body.overview-open .lead,
+    body.overview-open #boot-note,
+    body.overview-open .overview-tools,
+    body.overview-open #view-emulator,
+    body.overview-open #view-remote,
+    body.overview-open dialog {
+        display: none !important;
+    }
+    body.overview-open main {
+        max-width: none;
+        padding: 0;
+    }
+    body.overview-open .ov-doc {
+        border: none;
+        padding: 0;
+        background: #fff;
+        color: #000;
+    }
+    body.overview-open .ov-meta,
+    body.overview-open .ov-note,
+    body.overview-open .ov-event,
+    body.overview-open .ov-table caption,
+    body.overview-open .ov-table tr.ov-page th,
+    body.overview-open .muted {
+        color: #444;
+    }
+    body.overview-open .ov-table th,
+    body.overview-open .ov-table td {
+        border-top-color: #bbb;
+    }
+    body.overview-open .ov-zone {
+        border-top-color: #000;
+    }
+    body.overview-open .ov-table tr {
+        break-inside: avoid;
+    }
+    body.overview-open .ov-source > h4 {
+        break-after: avoid;
+    }
+  }
+
+  /* Icon generator in the image dialog and image beside text in the preview */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-generator h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-results { max-height: 15rem; overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-results .image-result[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: -2px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .thumb.icon-thumb { height: 3rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .thumb.icon-thumb img { width: 32px; height: 32px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.25rem 1rem; margin-top: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options[hidden],
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-preview[hidden],
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options .field[hidden] { display: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options .field { width: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options input[type="number"] { width: 5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options input[type="color"] { width: 3.5rem; padding: 0.1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-options .check { margin-bottom: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-preview-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin: 0.5rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-preview figure { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-preview figcaption { font-size: 0.75rem; color: var(--muted);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-preview canvas { display: block; image-rendering: pixelated;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-true-tile { padding: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-context { display: flex; flex-direction: column; gap: 4px;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-context-cell { display: flex; align-items: center; justify-content: center; gap: 5px; width: 107px; height: 25px; background: #000; color: #fff; font: 14px/1 Arial, Helvetica, sans-serif;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-context-cell img { display: block; image-rendering: pixelated;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-generator .search-row .field select { max-width: 12rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-generator .search-row .field.grow { flex: 1 1 9rem; min-width: 9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-context-cell { width: auto; min-width: 107px; padding: 0 4px; box-sizing: border-box;
+  }
+
+  /* Narrow screens and wide tables in the dialogs */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .fav-table td:nth-child(2) input {
+    min-width: 9rem;
+    width: 100%;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-table select {
+    min-width: 7rem;
+    max-width: 13rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .dlg .form-grid {
+    align-items: end;
+  }
+
+  /* ==========================================================================
+     Language picker in the page header
+     ========================================================================== */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .header-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .language-choice {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .language-choice select {
+    width: auto;
+    min-height: 2.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media print {
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .language-choice {
+        display: none;
+    }
+  }
+
+  /* The overview: the tables must not make the page wider than the screen. */
+
+  .ov-doc { min-width: 0; max-width: 100%; overflow-x: auto;
+  }
+
+  .ov-table { table-layout: fixed;
+  }
+
+  .ov-table td,
+  .ov-table th { min-width: 0; word-break: break-word;
+  }
+
+  /* The activity wizard: the drop-down lists may be narrower, so the table fits in the dialog. */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-table select { min-width: 6.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .activity-table { table-layout: auto; width: 100%;
+  }
+
+  /* Home Assistant: the dialog with HA buttons, ESPHome YAML and testing of codes. */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-yaml { width: 100%; white-space: pre; overflow: auto; font-size: 0.85rem; tab-size: 2;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-yaml-block { margin: 0.75rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-yaml-block h4 { margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table-wrap { max-width: 100%; overflow-x: auto;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table { width: 100%; border-collapse: collapse;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table th,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table td { text-align: left; vertical-align: top; padding: 0.35rem 0.5rem 0.35rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table td input[type="text"] { width: 100%; min-width: 9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table tr.ha-duplicate td { background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-details { margin-top: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-details > summary { cursor: pointer; font-weight: 600; padding: 0.4rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-events { list-style: none; padding: 0; margin: 0.5rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-events li { margin: 0.15rem 0;
+  }
+
+  .ha-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.25rem;
+    transform: translateX(-50%);
+    z-index: 1000;
+    max-width: min(40rem, calc(100vw - 2rem));
+    padding: 0.6rem 0.9rem;
+    border-radius: 10px;
+    box-shadow: 0 4px 18px rgb(0 0 0 / 0.3);
+  }
+
+  .ha-toast[hidden] { display: none;
+  }
+
+  @media print {
+    .ha-toast { display: none;
+    }
+  }
+
+  .ha-toast { background: var(--info-bg); color: var(--text); border: 1px solid var(--border);
+  }
+
+  .ha-toast.banner-error { background: var(--error-bg);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-dialog input[type="url"],
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-dialog input[type="password"] {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.45rem 0.6rem;
+    min-height: 2.5rem;
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* --- The "B&O source" wizard (js/editor/bo-wizard.js) --- */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-kinds {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-kind-group {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem 0.6rem;
+    margin: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-kind-group legend {
+    padding: 0 0.3rem;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-kind-group .check { margin: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-kind-other { color: var(--muted);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-source {
+    border-top: 1px solid var(--border);
+    padding: 0.75rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-source-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-source-head input[type="text"] {
+    flex: 0 1 12rem;
+    min-width: 8rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-code {
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-seen { font-size: 0.8rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .bo-items .check { margin: 0;
+  }
+
+  /* --- Import from B&O's tool (js/editor/import-dialog.js) --- */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-report .import-source {
+    color: var(--muted);
+    margin: 0 0 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    list-style: none;
+    margin: 0 0 0.75rem;
+    padding: 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-counts li {
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0.15rem 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-missing {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    margin: 0.75rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-missing h3 { margin: 0 0 0.25rem; font-size: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-missing ul,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-group ul {
+    margin: 0.35rem 0 0.25rem;
+    padding-left: 1.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-level {
+    font-size: 1rem;
+    margin: 1rem 0 0.35rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-level .hint { font-weight: normal;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-group {
+    border-top: 1px solid var(--border);
+    padding: 0.3rem 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-group summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .import-group li {
+    margin: 0.2rem 0;
+    font-size: 0.92rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dlg-footer .import-hidden {
+    margin: 0 auto 0 0;
+  }
+
+  /* The icon tab: shortcuts to smart home icons */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-quick { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin: 0.6rem 0 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-quick .hint { margin: 0 0.25rem 0 0;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .icon-quick .chip { padding: 0.15rem 0.6rem; min-height: 1.9rem; border-radius: 999px; font-size: 0.85rem;
+  }
+
+  /* HA button: choice of entity and its icon */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-entity { margin-bottom: 0.75rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-entity-info { display: flex; align-items: center; gap: 0.5rem; margin: 0.35rem 0; min-height: 1.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-entity-icon { width: 24px; height: 24px; flex: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-entity-use { display: block; margin-top: 0.25rem;
+  }
+
+  /* Search rows: buttons and checkboxes must line up with the fields (2.5 rem high, same baseline). */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .search-row > button { min-height: 2.5rem; padding-top: 0.4rem; padding-bottom: 0.4rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .search-row > .check { min-height: 2.5rem; margin-bottom: 0.75rem;
+  }
+
+  /* Home Assistant: actions, the automation "Beo5-knapper" and "Create room from Home Assistant" */
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-action-picker { margin-bottom: 0.5rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-action-picker .form-grid { margin-bottom: 0.25rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-action-picker [hidden] { display: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-action-fields .field input[type="number"] { width: 7rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-automation { margin-top: 1rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-table td code { white-space: normal; word-break: break-word;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-room-table td { vertical-align: middle;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-room-table input[type="text"] { width: 100%; min-width: 8rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-room-table input.warn,
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-all-off-caption.warn { border-color: var(--warn);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-caption-warn { color: var(--warn);
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-caption-warn:empty { display: none;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-all-off-caption { width: 9rem;
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-room-warnings { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; color: var(--warn);
+  }
+
+  @media (max-width: 640px) {
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-room-table th:nth-child(2),
+    :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .ha-room-table td:nth-child(2) { display: none;
+    }
+  }
+
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) p > input[type="text"].ha-all-off-caption { width: 9rem; display: inline-block;
+  }
+  
+  /* The older dialogs' buttons and fields in the UI's look. */
+  dialog.dlg { font: 14px/1.5 var(--sans); background: var(--panel); border: 0; border-radius: 16px; box-shadow: var(--shadow); }
+  dialog.dlg::backdrop { background: var(--scrim); }
+  dialog.dlg .dlg-header { border-bottom-color: var(--line); padding: 16px 20px 12px; }
+  dialog.dlg .dlg-header h2 { font-size: 18px; font-weight: 600; }
+  dialog.dlg .dlg-body { padding: 14px 20px; }
+  dialog.dlg .dlg-footer { border-top-color: var(--line); padding: 12px 20px; }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button {
+    border: 1px solid transparent; background: var(--field); border-radius: 999px;
+    min-height: 2.25rem; padding: 0.35rem 0.95rem; color: var(--text);
+  }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button:hover:not(:disabled) { border-color: transparent; background: var(--sel); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.primary { background: var(--primary); color: var(--primary-text); border-color: transparent; font-weight: 500; }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.small { min-height: 2rem; padding: 0.2rem 0.8rem; font-size: 0.9em; }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.icon { min-width: 2rem; min-height: 2rem; padding: 0.15rem 0.45rem; }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.danger { color: var(--bad); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.pick { border-radius: 0; background: transparent; }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) button.pick:hover { background: var(--hover); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) :is(input[type="text"], input[type="search"], input[type="number"], input[type="password"], input[type="url"], select, textarea) {
+    background: var(--field); border: 1px solid transparent; border-radius: 8px;
+  }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) :is(input[type="text"], input[type="search"], input[type="number"], input[type="password"], input[type="url"], select, textarea):hover { border-color: var(--line-strong); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) :is(input, select, textarea):focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); background: var(--surface); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .tab[aria-selected="true"] { background: var(--panel); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) .card { background: var(--surface); border-color: var(--line); }
+  :where(dialog.dlg, .legacy, .overview-host, .emu-page, .try-host) a { color: var(--focus); }
+  .legacy-flat button { font-size: 12.5px; }
+  
+}
+dialog.drawer a, .requirements a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

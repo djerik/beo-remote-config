@@ -1,0 +1,760 @@
+/* The Beo5 emulator. Everything is scoped to .beo-emu so it does not touch the rest of the page.
+   The panel's colours are taken from the host's variables (web/style.css) if they exist;
+   the remote itself is black in both light and dark theme, like the real one. */
+
+.beo-emu {
+  --be-surface: var(--surface, #ffffff);
+  --be-text: var(--text, #1c1c1a);
+  --be-muted: var(--muted, #5c5c57);
+  --be-border: var(--border, #d9d9d3);
+  --be-accent: var(--accent, #1f5fa8);
+  --be-error: var(--error, #b3261e);
+  --be-error-bg: var(--error-bg, #fbe9e7);
+  --be-warn: var(--warn, #8a5a00);
+  --be-log-bg: var(--log-bg, #fafaf8);
+  --be-mono: var(--mono, ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace);
+  --be-body: #0c0c0d;
+  --be-body-edge: #2b2b2e;
+  --be-key: #18181a;
+  --be-key-hover: #2a2a2e;
+  --be-key-text: #c9c9c4;
+  --be-focus: #6cb6ff;
+  --be-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 1.5rem;
+  align-items: flex-start;
+  color: var(--be-text);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+/* Dark theme: the operating system is dark and the user has not chosen light ... */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .beo-emu {
+    --be-surface: var(--surface, #212120);
+    --be-text: var(--text, #ecece8);
+    --be-muted: var(--muted, #a5a59e);
+    --be-border: var(--border, #3a3a37);
+    --be-accent: var(--accent, #7fb2ee);
+    --be-error: var(--error, #ff8a80);
+    --be-error-bg: var(--error-bg, #3a1f1c);
+    --be-warn: var(--warn, #e6b450);
+    --be-log-bg: var(--log-bg, #1a1a19);
+    --be-body-edge: #4a4a4f;
+    --be-shadow: 0 0 0 1px #3a3a3e;
+  }
+}
+
+/* ... or the user has chosen dark (data-theme on <html>). Keep the two blocks identical. */
+:root[data-theme="dark"] .beo-emu {
+  --be-surface: var(--surface, #212120);
+  --be-text: var(--text, #ecece8);
+  --be-muted: var(--muted, #a5a59e);
+  --be-border: var(--border, #3a3a37);
+  --be-accent: var(--accent, #7fb2ee);
+  --be-error: var(--error, #ff8a80);
+  --be-error-bg: var(--error-bg, #3a1f1c);
+  --be-warn: var(--warn, #e6b450);
+  --be-log-bg: var(--log-bg, #1a1a19);
+  --be-body-edge: #4a4a4f;
+  --be-shadow: 0 0 0 1px #3a3a3e;
+}
+
+.beo-emu *,
+.beo-emu *::before,
+.beo-emu *::after {
+  box-sizing: border-box;
+}
+
+.beo-emu .be-stage {
+  flex: 0 1 27rem;
+  min-width: 16rem;
+}
+
+.beo-emu .be-side {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.beo-emu.be-empty .be-remote {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ---- the remote ----------------------------------------------------------- */
+
+.beo-emu .be-remote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.beo-emu .be-head {
+  width: 100%;
+  background: var(--be-body);
+  border: 1px solid var(--be-body-edge);
+  border-radius: 6px;
+  padding: 5% 6% 2.5%;
+  box-shadow: var(--be-shadow);
+}
+
+.beo-emu .be-neck {
+  width: 34%;
+  height: 1.4rem;
+  background: linear-gradient(90deg, #050505, #1d1d1f 50%, #050505);
+  border-inline: 1px solid var(--be-body-edge);
+}
+
+.beo-emu .be-ball {
+  width: 80%;
+  height: auto;
+  margin-top: -0.35rem;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  touch-action: manipulation;
+}
+
+/* ---- the screen: 640×120 units drawn in 4:3 ------------------------------- */
+
+.beo-emu .be-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  container-type: inline-size;
+  /* one horizontal unit (= one pixel on the screen) relative to the screen's width */
+  --be-u: 0.15625cqw;
+  background: #000;
+  color: #fff;
+  outline: 1px solid #1c1c1f;
+  overflow: hidden;
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+
+.beo-emu .be-screen > * {
+  position: absolute;
+  /* the remote's font is 25 pixels high */
+  font-size: calc(24 * var(--be-u));
+  line-height: 1.15;
+}
+
+.beo-emu .be-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgb(47, 192, 231);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.beo-emu .be-pages {
+  left: 35%;
+  width: 30%;
+  top: 14.2%;
+  height: 0.9%;
+  display: flex;
+  gap: 2%;
+}
+
+.beo-emu .be-pages i {
+  flex: 1;
+  background: #6d6d70;
+}
+
+.beo-emu .be-pages i.be-page-current {
+  background: rgb(47, 192, 231);
+}
+
+.beo-emu .be-screen button {
+  appearance: none;
+  background: none;
+  border: 0;
+  margin: 0;
+  min-height: 0;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: calc(4 * var(--be-u));
+}
+
+.beo-emu .be-btn {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--be-u));
+  padding: 0 calc(10 * var(--be-u));
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.beo-emu .be-btn.be-align-left {
+  justify-content: flex-start;
+}
+
+.beo-emu .be-btn.be-align-center {
+  justify-content: center;
+}
+
+.beo-emu .be-btn.be-align-right {
+  justify-content: flex-end;
+}
+
+.beo-emu .be-btn.be-hidden {
+  opacity: 0.45;
+}
+
+.beo-emu .be-caption {
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.beo-emu .be-img {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+/* The remote does not clip an image to the button; an image that is too large
+   is drawn across the neighbouring fields (seen on a real Beo5). */
+.beo-emu .be-btn.be-has-img {
+  overflow: visible;
+}
+
+/* An image without text sits at the cell's edge, so tiles of 107×50 pixels fill
+   the cells without gaps. */
+.beo-emu .be-btn.be-img-only {
+  padding: 0;
+}
+
+.beo-emu .be-img-missing {
+  color: #888;
+}
+
+.beo-emu .be-nav {
+  display: flex;
+  align-items: center;
+  color: #fff;
+  padding: 0 calc(12 * var(--be-u));
+}
+
+.beo-emu .be-nav span {
+  font-size: calc(44 * var(--be-u));
+  font-weight: 600;
+  line-height: 1;
+}
+
+.beo-emu .be-nav-left {
+  justify-content: flex-start;
+}
+
+.beo-emu .be-nav-right {
+  justify-content: flex-end;
+}
+
+.beo-emu .be-screen button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.beo-emu .be-screen button:active {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.beo-emu .be-screen button:focus-visible,
+.beo-emu .be-soft:focus-visible {
+  outline: 2px solid var(--be-focus);
+  outline-offset: -2px;
+}
+
+/* ---- the three soft keys below the screen ------------------------------------- */
+
+.beo-emu .be-softkeys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 4%;
+}
+
+.beo-emu .be-soft {
+  appearance: none;
+  position: relative;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  min-height: 0;
+  height: 2.1rem;
+  padding: 0.15rem 0.4rem;
+  color: var(--be-key-text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 0.72rem;
+}
+
+.beo-emu .be-soft:first-child {
+  justify-content: flex-start;
+}
+
+.beo-emu .be-soft:last-child {
+  justify-content: flex-end;
+}
+
+.beo-emu .be-soft svg {
+  height: 100%;
+  width: auto;
+}
+
+.beo-emu .be-soft:hover {
+  background: var(--be-key-hover);
+}
+
+.beo-emu .be-soft:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.beo-emu .be-soft-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.beo-emu .be-soft-digits {
+  fill: currentColor;
+  font: 600 13px system-ui, sans-serif;
+  letter-spacing: 1px;
+}
+
+.beo-emu .be-soft-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- the ball ---------------------------------------------------------------- */
+
+.beo-emu .be-ball-body {
+  fill: var(--be-body);
+}
+
+.beo-emu .be-ball-groove {
+  fill: none;
+  stroke: #000;
+  stroke-width: 3;
+}
+
+.beo-emu .be-key {
+  cursor: pointer;
+  outline: none;
+}
+
+.beo-emu .be-key-shape {
+  fill: var(--be-key);
+  stroke: #050505;
+  stroke-width: 2;
+}
+
+.beo-emu .be-key-wheel .be-key-shape {
+  fill: #101012;
+}
+
+.beo-emu .be-key:hover .be-key-shape {
+  fill: var(--be-key-hover);
+}
+
+.beo-emu .be-key:active .be-key-shape {
+  fill: #3a3a40;
+}
+
+.beo-emu .be-key:focus-visible .be-key-shape {
+  stroke: var(--be-focus);
+  stroke-width: 3.5;
+}
+
+/* A key that the current screen defines itself gets a light border. */
+.beo-emu .be-key.be-custom .be-key-shape {
+  stroke: #7c7c80;
+  stroke-width: 1.5;
+}
+
+.beo-emu .be-soft.be-custom svg,
+.beo-emu .be-soft.be-custom .be-soft-text {
+  border-bottom: 1px solid #7c7c80;
+}
+
+.beo-emu .be-key-green .be-key-shape {
+  fill: #2c8f4f;
+}
+
+.beo-emu .be-key-yellow .be-key-shape {
+  fill: #cfa730;
+}
+
+.beo-emu .be-key-red .be-key-shape {
+  fill: #b63a2f;
+}
+
+.beo-emu .be-key-blue .be-key-shape {
+  fill: #2f6bc4;
+}
+
+.beo-emu .be-key-colour:hover .be-key-shape {
+  filter: brightness(1.25);
+}
+
+.beo-emu .be-key-text {
+  fill: var(--be-key-text);
+  font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+.beo-emu .be-wheel-text {
+  font-size: 20px;
+  fill: #77777a;
+}
+
+.beo-emu .be-key-glyph {
+  fill: var(--be-key-text);
+  pointer-events: none;
+}
+
+.beo-emu .be-key-line {
+  fill: none;
+  stroke: var(--be-key-text);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.beo-emu .be-key-standby {
+  fill: #d0382b;
+  pointer-events: none;
+}
+
+/* ---- the panel beside it ----------------------------------------------------------- */
+
+.beo-emu .be-hint,
+.beo-emu .be-note {
+  color: var(--be-muted);
+  font-size: 0.82rem;
+  margin: 0.75rem 0 0;
+}
+
+.beo-emu .be-error {
+  background: var(--be-error-bg);
+  border: 1px solid var(--be-error);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.75rem;
+}
+
+.beo-emu dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+}
+
+.beo-emu dt {
+  color: var(--be-muted);
+}
+
+.beo-emu dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.beo-emu .be-status-note {
+  margin: 0.4rem 0 0;
+  color: var(--be-warn);
+  font-size: 0.88rem;
+}
+
+.beo-emu .be-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0.75rem 0;
+}
+
+.beo-emu .be-mode {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.beo-emu .be-mode legend {
+  float: left;
+  padding: 0;
+  margin-right: 0.75rem;
+  color: var(--be-muted);
+}
+
+.beo-emu .be-mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.beo-emu .be-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.beo-emu .be-button {
+  appearance: none;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--be-text);
+  background: var(--be-surface);
+  border: 1px solid var(--be-border);
+  border-radius: 6px;
+  min-height: 0;
+  padding: 0.25rem 0.7rem;
+  cursor: pointer;
+}
+
+.beo-emu .be-button:hover {
+  border-color: var(--be-accent);
+}
+
+.beo-emu .be-button:focus-visible,
+.beo-emu .be-log:focus-visible {
+  outline: 2px solid var(--be-accent);
+  outline-offset: 1px;
+}
+
+.beo-emu .be-inspect {
+  border: 1px solid var(--be-border);
+  border-radius: 8px;
+  background: var(--be-surface);
+  padding: 0.6rem 0.8rem;
+  min-height: 6.5rem;
+  font-size: 0.9rem;
+}
+
+.beo-emu .be-inspect p {
+  margin: 0 0 0.35rem;
+}
+
+.beo-emu .be-inspect small,
+.beo-emu .be-inspect-empty {
+  color: var(--be-muted);
+}
+
+.beo-emu .be-not-sent span {
+  text-decoration: line-through;
+  text-decoration-color: var(--be-muted);
+}
+
+.beo-emu .be-loghead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.beo-emu .be-loghead h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.beo-emu .be-log {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  height: 16rem;
+  overflow-y: auto;
+  background: var(--be-log-bg);
+  border: 1px solid var(--be-border);
+  border-radius: 8px;
+  font-size: 0.86rem;
+}
+
+.beo-emu .be-log:empty::before {
+  /* The text is set by view.js so that it follows the language. */
+  content: attr(data-empty);
+  color: var(--be-muted);
+}
+
+.beo-emu .be-log li {
+  margin-bottom: 0;
+}
+
+.beo-emu .be-log-press {
+  color: var(--be-muted);
+  margin-top: 0.45rem;
+  font-size: 0.8rem;
+}
+
+.beo-emu .be-log-press:first-child {
+  margin-top: 0;
+}
+
+.beo-emu .be-log-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--be-accent);
+}
+
+.beo-emu .be-log-text {
+  font-family: var(--be-mono);
+}
+
+.beo-emu .be-log-line small {
+  order: 3;
+  flex-basis: 100%;
+  color: var(--be-muted);
+}
+
+.beo-emu .be-log-line code {
+  margin-left: auto;
+  font-family: var(--be-mono);
+  font-size: 0.78rem;
+  color: var(--be-muted);
+}
+
+.beo-emu .be-log-pause {
+  border-left-color: var(--be-border);
+}
+
+.beo-emu .be-log-info {
+  border-left-color: var(--be-border);
+  color: var(--be-muted);
+}
+
+.beo-emu .be-log-info .be-log-text {
+  font-family: inherit;
+}
+
+.beo-emu .be-log-error {
+  border-left-color: var(--be-error);
+  color: var(--be-error);
+}
+
+.beo-emu .be-log-error .be-log-text {
+  font-family: inherit;
+}
+
+.beo-emu .be-log-action {
+  border-left-color: var(--be-warn);
+}
+
+.beo-emu .be-log-action .be-log-text {
+  font-family: inherit;
+}
+
+/* ---- Beo6 ---------------------------------------------------------------------
+   The screen has the shape from js/design/models.js (set by view.js as aspect-ratio and
+   --be-px = one screen pixel); the buttons are placed in the configuration's 320×240 units.
+   The soft keys are on the screen itself, and the keys sit on a round ring. */
+
+.beo-emu.be-model-beo6 .be-screen > * {
+  /* the remote's font is 24 pixels high (font_height in the file) */
+  font-size: calc(19 * var(--be-px, 0.3125cqw));
+}
+
+.beo-emu.be-model-beo6 .be-screen button {
+  border-radius: calc(3 * var(--be-px, 0.3125cqw));
+}
+
+.beo-emu.be-model-beo6 .be-btn {
+  gap: calc(4 * var(--be-px, 0.3125cqw));
+  padding: 0 calc(5 * var(--be-px, 0.3125cqw));
+}
+
+.beo-emu.be-model-beo6 .be-nav span {
+  font-size: calc(26 * var(--be-px, 0.3125cqw));
+}
+
+.beo-emu.be-model-beo6 .be-head {
+  padding: 6% 6% 6%;
+  border-radius: 8px;
+}
+
+.beo-emu.be-model-beo6 .be-softkeys {
+  display: none;
+}
+
+.beo-emu.be-model-beo6 .be-neck {
+  width: 26%;
+  height: 1rem;
+}
+
+.beo-emu .be-pad6 {
+  width: 76%;
+}
+
+.beo-emu .be-soft6 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--be-key-text);
+  padding: 0;
+  overflow: hidden;
+}
+
+.beo-emu .be-soft6 svg {
+  height: 100%;
+  width: auto;
+}
+
+.beo-emu .be-soft6.be-soft6-digits {
+  justify-content: flex-start;
+}
+
+.beo-emu .be-soft6.be-soft6-scene {
+  justify-content: flex-end;
+}
+
+.beo-emu .be-widget {
+  display: flex;
+  align-items: flex-start;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.beo-emu .be-widget.be-align-center {
+  justify-content: center;
+  text-align: center;
+}
+
+.beo-emu .be-widget.be-align-right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.beo-emu .be-widget-textedit,
+.beo-emu .be-widget-listview {
+  border: 1px dashed #6d6d70;
+  border-radius: calc(3 * var(--be-px, 0.3125cqw));
+  align-items: center;
+  padding: 0 calc(4 * var(--be-px, 0.3125cqw));
+}
+
+.beo-emu .be-widget-placeholder {
+  color: #9a9a9d;
+  font-style: italic;
+}
+
+.beo-emu .be-missing-glyph {
+  outline: 1px dotted var(--be-error);
+  outline-offset: -1px;
+}

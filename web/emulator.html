@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Emulator – Beo Remote Config</title>
+  <link rel="icon" href="data:,">
+  <!-- Theme before the first paint, so the page does not flash in the wrong theme (see js/theme.js). -->
+  <script>try { var th = localStorage.getItem('beo-theme'); if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th; } catch (e) {}</script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="js/emulator/emulator.css">
+  <style>
+    .emu-page main,
+    .emu-page .page-header { max-width: 60rem; }
+    .emu-file { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+    .emu-file input[type="file"] { max-width: 100%; }
+    .emu-file-info { color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0 0; }
+    .emu-problems { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+    .emu-drop { outline: 2px dashed var(--accent); outline-offset: 4px; }
+  </style>
+  <!-- Language first: translates the page's fixed texts (data-i18n) and binds the language selector. -->
+  <script type="module">
+    import { bindLanguageSelect } from './js/i18n.js';
+    import { bindThemeSelect } from './js/theme.js';
+    bindLanguageSelect(document.getElementById('language-select'));
+    bindThemeSelect(document.getElementById('theme-select'));
+  </script>
+</head>
+<body class="emu-page">
+  <header class="page-header">
+    <div class="header-row">
+      <h1 data-i18n>Beo5 emulator</h1>
+      <label class="language-choice">
+        <span class="visually-hidden" data-i18n>Theme</span>
+        <select id="theme-select" autocomplete="off"></select>
+      </label>
+      <label class="language-choice">
+        <span class="visually-hidden" data-i18n>Language</span>
+        <select id="language-select" autocomplete="off"></select>
+      </label>
+    </div>
+    <p class="lead" data-i18n>Try out a finished configuration file on screen: see the pages, move around zones, sources and menus, press the keys, and see which IR codes would be sent. Nothing is sent to a remote from here.</p>
+  </header>
+
+  <main>
+    <noscript>
+      <div class="banner banner-error">Siden kræver JavaScript. <span lang="en">This page requires JavaScript.</span></div>
+    </noscript>
+
+    <div class="banner banner-warn" role="note" data-i18n-html><strong>Approximation.</strong> The appearance is approximate: the remote's own fonts are not used, and the proportions of the screen are estimated. The behaviour is an interpretation of the configuration file and of B&amp;O's own tool; it has not been compared with a real Beo5.</div>
+
+    <section class="card" aria-labelledby="file-heading">
+      <h2 id="file-heading" data-i18n>Configuration</h2>
+      <div class="emu-file">
+        <label for="file-input" data-i18n-html>Open a <code>.bin</code> file from disk (or drag it onto the page):</label>
+        <input id="file-input" type="file" accept=".bin,application/octet-stream">
+        <button id="default-button" type="button" data-i18n>Use the default file</button>
+      </div>
+      <p id="file-info" class="emu-file-info" aria-live="polite" data-i18n>Loading… If this text stays, the page was probably opened directly from a file; start a local web server in the folder instead.</p>
+      <ul id="file-problems" class="emu-problems" hidden></ul>
+    </section>
+
+    <section class="card" aria-labelledby="emu-heading">
+      <h2 id="emu-heading" class="visually-hidden" data-i18n>Emulator</h2>
+      <div id="emulator"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { mountEmulator } from './js/emulator/index.js';
+    import { validateConfig } from './js/cfg/validate.js';
+    import { t, formatNumber } from './js/i18n.js';
+
+    const DEFAULT_URL = 'data/base-beo5.bin';
+    const DEFAULT_NAME = t('The default file (data/base-beo5.bin)');
+    const info = document.getElementById('file-info');
+    const problems = document.getElementById('file-problems');
+    const params = new URLSearchParams(location.search);
+
+    // B&O's names for addresses and commands are optional: without the table, numbers are shown.
+    let beoTable;
+    try {
+      const beo = await import('./js/sources/beo.js');
+      beoTable = beo.BEO_TABLE && beo.BEO_TABLE.table;
+    } catch {
+      beoTable = undefined;
+    }
+
+    const view = mountEmulator(document.getElementById('emulator'), null, { beoTable, note: false });
+
+    // From here on the text is the page's own and must not be translated as fixed text again.
+    function setInfo(text) {
+      info.removeAttribute('data-i18n');
+      info.textContent = text;
+    }
+
+    function show(bytes, name) {
+      const check = validateConfig(bytes);
+      view.update(bytes);
+      const tables = view.emulator ? view.emulator.tables : null;
+      const counts = [
+        t('{n} bytes', { n: formatNumber(bytes.length) }),
+        tables ? t('{n} button entries', { n: tables.buttons.length }) : null,
+        tables ? t('{n} codes', { n: tables.codes.length }) : null,
+        tables ? t('{n} images', { n: tables.images.length }) : null,
+      ].filter(Boolean).join(', ');
+      setInfo(check.ok
+        ? t('{name}: {counts}. The file passes the format check.', { name, counts })
+        : t('{name}: {counts}. The format check found errors:', { name, counts }));
+      problems.replaceChildren(...check.errors.slice(0, 10).map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      }));
+      problems.hidden = check.ok;
+    }
+
+    async function loadUrl(url, name) {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(t('the server answered {status}', { status: response.status }));
+        show(new Uint8Array(await response.arrayBuffer()), name);
+        return true;
+      } catch (e) {
+        setInfo(t('{name} could not be loaded ({reason}). Open a .bin file from disk instead. The default file is not included with the source code; see data/README.md.', { name, reason: e.message }));
+        problems.hidden = true;
+        view.update(null);
+        return false;
+      }
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      show(new Uint8Array(await file.arrayBuffer()), file.name);
+    }
+
+    document.getElementById('file-input').addEventListener('change', (ev) => loadFile(ev.target.files[0]));
+    document.getElementById('default-button').addEventListener('click', () => loadUrl(DEFAULT_URL, DEFAULT_NAME));
+    window.addEventListener('dragover', (ev) => {
+      ev.preventDefault();
+      document.body.classList.add('emu-drop');
+    });
+    window.addEventListener('dragleave', () => document.body.classList.remove('emu-drop'));
+    window.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      document.body.classList.remove('emu-drop');
+      loadFile(ev.dataTransfer && ev.dataTransfer.files[0]);
+    });
+
+    // ?cfg=<address> picks another file on the same server; ?press=Living room,TV goes
+    // straight to a screen by pressing the buttons with those names (used for testing).
+    const cfg = params.get('cfg');
+    const sameOrigin = cfg && new URL(cfg, location.href).origin === location.origin;
+    const loaded = await (sameOrigin ? loadUrl(cfg, cfg) : loadUrl(DEFAULT_URL, DEFAULT_NAME));
+    const press = params.get('press') ?? params.get('tryk'); // 'tryk' = old name
+    if (loaded && view.emulator && press) {
+      for (const caption of press.split(',')) {
+        const id = view.emulator.findButton(caption.trim());
+        if (id === null) break;
+        view.emulator.pressSoft(id, 'short');
+      }
+      view.refresh();
+    }
+    document.documentElement.dataset.emulatorReady = '1';
+  </script>
+</body>
+</html>

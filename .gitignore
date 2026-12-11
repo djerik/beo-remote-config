@@ -1,0 +1,18 @@
+# B&O's original files (installer, driver, firmware) - must not be redistributed
+vendor/*
+!vendor/.gitkeep
+
+# Raw USB captures can be large and contain personal configurations
+captures/*
+!captures/.gitkeep
+
+# Local backups
+backups/
+
+# Private photos from the user's home (may contain GPS in EXIF)
+designs/fotos/
+designs/*.zip
+
+# Python cache
+__pycache__/
+*.pyc
